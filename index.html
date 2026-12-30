@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ល្បែងសិក្សា៖ ស្គាល់ខ្លួនឯង និងហេតុផលនៃការរៀន</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Khmer Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:ital,wght@0,300;0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <!-- Tone.js for fun game sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Kantumruy Pro', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+            min-height: 100vh;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism cards */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        /* 3D Game Button Styles */
+        .btn-game {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+        }
+        .btn-game:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+        }
+
+        /* Card Flip Animation */
+        .pop-in {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.85) translateY(15px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Slot machine / Student Picker Highlight */
+        .student-glow {
+            animation: pulseGlow 0.5s ease-in-out infinite alternate;
+        }
+        @keyframes pulseGlow {
+            from { box-shadow: 0 0 10px #fbbf24, 0 0 20px #f59e0b; }
+            to { box-shadow: 0 0 20px #fef08a, 0 0 35px #fbbf24; }
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+    </style>
+</head>
+<body class="p-3 sm:p-6">
+
+    <!-- Main Container -->
+    <div class="max-w-6xl mx-auto space-y-6">
+
+        <!-- Header -->
+        <header class="glass-panel rounded-3xl p-5 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-4 text-center md:text-left">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-400 to-orange-500 flex items-center justify-center text-3xl shadow-lg shrink-0">
+                    📚
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold text-amber-300 leading-tight">
+                        ល្បែងសិក្សា៖ ការសិក្សារៀនសូត្រ
+                    </h1>
+                    <p class="text-indigo-200 text-sm mt-1">
+                        មុខវិជ្ជា៖ ប្រឹក្សាអាជីព • ស្វែងយល់ពីខ្លួនឯង និងហេតុផលនៃការរៀន
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="toggleModal('rosterModal')" class="btn-game bg-indigo-500 hover:bg-indigo-400 text-white px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2">
+                    <span>👥</span> គ្រប់គ្រងឈ្មោះសិស្ស (<span id="studentCountBadge">0</span>)
+                </button>
+                <button onclick="toggleSound()" id="soundBtn" class="btn-game bg-slate-700 hover:bg-slate-600 text-white px-3 py-2.5 rounded-xl text-sm" title="បិទ/បើកសំឡេង">
+                    🔊
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Game Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Left Column: Student Picker & Leaderboard -->
+            <div class="lg:col-span-4 space-y-6">
+                
+                <!-- Quick Self-Entry for Students -->
+                <div class="glass-panel rounded-3xl p-5 space-y-3 border border-emerald-400/30">
+                    <h2 class="text-base font-bold text-emerald-300 flex items-center gap-2">
+                        <span>✍️</span> សិស្សបញ្ចូលឈ្មោះខ្លួនឯង
+                    </h2>
+                    <div class="space-y-2">
+                        <input type="text" id="quickStudentInput" placeholder="វាយឈ្មោះរបស់អ្នក..." 
+                            class="w-full bg-slate-900/80 border border-indigo-400/40 rounded-xl px-3.5 py-2 text-white text-sm focus:outline-none focus:border-emerald-400"
+                            onkeypress="if(event.key==='Enter') addQuickStudent()">
+                        <div class="flex gap-2">
+                            <input type="text" id="quickClassInput" placeholder="ថ្នាក់ (ឧ. 9A ឬ 12B)..." 
+                                class="flex-1 bg-slate-900/80 border border-indigo-400/40 rounded-xl px-3.5 py-2 text-white text-sm focus:outline-none focus:border-emerald-400"
+                                onkeypress="if(event.key==='Enter') addQuickStudent()">
+                            <button onclick="addQuickStudent()" class="btn-game bg-emerald-500 hover:bg-emerald-400 text-slate-900 font-bold px-4 py-2 rounded-xl text-sm shrink-0">
+                                ចូលរួម
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Leaderboard -->
+                <div class="glass-panel rounded-3xl p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-lg font-bold text-emerald-300 flex items-center gap-2">
+                            <span>👥</span> បញ្ជីឈ្មោះសិស្ស និងថ្នាក់
+                        </h2>
+                        <button onclick="resetScores()" class="text-xs text-rose-300 hover:text-rose-200 underline">
+                            សម្អាតពិន្ទុ
+                        </button>
+                    </div>
+                    <div id="leaderboardList" class="space-y-2 max-h-72 overflow-y-auto pr-1">
+                        <!-- Dynamically populated -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Game Stage (Single Topic: Learning) -->
+            <div class="lg:col-span-8 space-y-6">
+
+                <!-- Single Topic Action Bar -->
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-3 glass-panel p-4 rounded-2xl">
+                    <div class="flex items-center gap-3">
+                        <div class="text-3xl bg-emerald-500/20 p-2 rounded-xl border border-emerald-400/30">📖</div>
+                        <div>
+                            <div class="font-bold text-white text-lg">ប្រធានបទ៖ ការសិក្សារៀនសូត្រ (QCM ១៥ សំណួរ)</div>
+                            <div class="text-xs text-emerald-200" id="progressText">វឌ្ឍនភាព៖ 0 / 15 សំណួរ</div>
+                        </div>
+                    </div>
+                    <button onclick="startQuiz()" id="startQuizBtn" class="btn-game w-full sm:w-auto bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-900 font-bold px-6 py-3 rounded-xl text-base flex items-center justify-center gap-2 shrink-0">
+                        <span>🚀</span> ចាប់ផ្តើមធ្វើ QCM (១៥ សំណួរ)
+                    </button>
+                </div>
+
+                <!-- Active Question / Card Stage -->
+                <div id="gameStage" class="glass-panel rounded-3xl p-6 sm:p-8 min-h-[420px] flex flex-col justify-between relative overflow-hidden">
+                    
+                    <!-- Welcome State -->
+                    <div id="welcomeView" class="my-auto text-center space-y-4 py-8">
+                        <div class="text-6xl animate-bounce">🎓</div>
+                        <h3 class="text-2xl font-bold text-white">សូមស្វាគមន៍មកកាន់ QCM ១៥ សំណួរ!</h3>
+                        <p class="text-indigo-200 max-w-md mx-auto leading-relaxed">
+                            ១. ឲ្យសិស្ស <b>បញ្ចូលឈ្មោះខ្លួនឯង</b> នៅប្រអប់ខាងឆ្វេង។<br>
+                            ២. ចុច <b>«បង្វិលរើសឈ្មោះសិស្ស»</b> ឬជ្រើសរើសអ្នកលេង។<br>
+                            ៣. ចុច <b>«ចាប់ផ្តើមធ្វើ QCM (១៥ សំណួរ)»</b>។ ពេលចប់នឹងបង្ហាញផ្ទាំងពិន្ទុច្បាស់លាស់!
+                        </p>
+                    </div>
+
+                    <!-- Card Active View -->
+                    <div id="cardView" class="hidden flex-col h-full justify-between space-y-6">
+                        <!-- Card Header -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+                            <span id="cardCategoryBadge" class="px-4 py-1.5 rounded-full text-sm font-bold bg-emerald-500/30 text-emerald-200 border border-emerald-400/40">
+                                សំណួរទី 1 / 15
+                            </span>
+                            <span id="cardStudentTag" class="text-sm font-semibold text-amber-300 bg-amber-500/20 px-3 py-1 rounded-full">
+                                👤 សម្រាប់៖ មិនទាន់រើស
+                            </span>
+                        </div>
+
+                        <!-- Question Text -->
+                        <div class="space-y-4 my-auto">
+                            <h3 id="questionText" class="text-xl sm:text-2xl font-bold text-white leading-relaxed">
+                                សំណួរនឹងបង្ហាញនៅទីនេះ...
+                            </h3>
+                            <p id="questionHint" class="text-indigo-200 text-sm sm:text-base italic bg-white/5 p-3.5 rounded-xl border border-white/10">
+                                💡 ជ្រើសរើសចម្លើយដែលត្រឹមត្រូវបំផុត៖
+                            </p>
+                            
+                            <!-- Multiple Choice Options Container (for Quiz cards) -->
+                            <div id="optionsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                                <!-- Options injected by JS -->
+                            </div>
+                            
+                            <!-- Feedback Banner -->
+                            <div id="feedbackBanner" class="hidden p-4 rounded-2xl text-sm sm:text-base font-medium"></div>
+                        </div>
+
+                        <!-- Next Question Footer -->
+                        <div class="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+                            <div class="text-xs text-indigo-300">
+                                អ្នកលេងបច្ចុប្បន្ន៖ <b id="awardTargetName" class="text-amber-300">សិស្ស</b>
+                            </div>
+                            <button id="nextBtn" onclick="nextQuestion()" class="btn-game bg-indigo-500 hover:bg-indigo-400 text-white font-bold px-6 py-2.5 rounded-xl text-sm hidden">
+                                សំណួរបន្ទាប់ ➔
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Results Summary View (Shown after 15 questions) -->
+                    <div id="resultsView" class="hidden flex-col items-center text-center space-y-6 py-4">
+                        <div class="text-6xl">🏆</div>
+                        <div>
+                            <h3 class="text-2xl sm:text-3xl font-bold text-amber-300">លទ្ធផល QCM ទាំង ១៥ សំណួរ!</h3>
+                            <p class="text-indigo-200 text-sm mt-1">អបអរសាទរដែលបានបញ្ចប់បេសកកម្មស្វែងយល់ពីការសិក្សារៀនសូត្រ</p>
+                        </div>
+
+                        <!-- Summary Stats Box -->
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 w-full max-w-xl">
+                            <div class="bg-white/10 rounded-2xl p-4 border border-white/10">
+                                <div class="text-xs text-indigo-200">សំណួរសរុប</div>
+                                <div class="text-2xl font-bold text-white mt-1">15</div>
+                            </div>
+                            <div class="bg-emerald-500/20 rounded-2xl p-4 border border-emerald-400/30">
+                                <div class="text-xs text-emerald-200">ឆ្លើយត្រូវ</div>
+                                <div class="text-2xl font-bold text-emerald-300 mt-1" id="resCorrectCount">0</div>
+                            </div>
+                            <div class="col-span-2 sm:col-span-1 bg-amber-500/20 rounded-2xl p-4 border border-amber-400/30">
+                                <div class="text-xs text-amber-200">ពិន្ទុ QCM</div>
+                                <div class="text-2xl font-bold text-amber-300 mt-1" id="resTotalScore">0</div>
+                            </div>
+                        </div>
+
+                        <!-- Final Leaderboard in Results -->
+                        <div class="w-full max-w-xl bg-slate-900/60 rounded-2xl p-4 border border-white/10 text-left space-y-3">
+                            <h4 class="font-bold text-emerald-300 text-sm flex items-center gap-2">
+                                <span>📊</span> តារាងពិន្ទុ និងចំណាត់ថ្នាក់សិស្ស
+                            </h4>
+                            <div id="finalLeaderboardList" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+
+                        <button onclick="startQuiz()" class="btn-game bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-900 font-bold px-8 py-3 rounded-2xl text-base">
+                            🔄 លេងម្តងទៀត (១៥ សំណួរ)
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Roster Management Modal -->
+    <div id="rosterModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="glass-panel bg-slate-900 rounded-3xl max-w-lg w-full p-6 space-y-5 border border-indigo-400/30">
+            <div class="flex items-center justify-between">
+                <h2 class="text-xl font-bold text-amber-300">👥 បញ្ជីឈ្មោះសិស្សជាក់ស្តែង</h2>
+                <button onclick="toggleModal('rosterModal')" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+
+            <p class="text-sm text-indigo-200">
+                បន្ថែមឈ្មោះសិស្សម្នាក់ៗ ឬបញ្ចូលម្តងច្រើននាក់ (ដោយបំបែកតាមបន្ទាត់ ឬសញ្ញាក្បៀស)។
+            </p>
+
+            <!-- Add single student -->
+            <div class="flex gap-2">
+                <input type="text" id="newStudentInput" placeholder="ឧ. សុខា, វិបុល, ចន្ធា..." 
+                    class="flex-1 bg-slate-800 border border-indigo-400/30 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-amber-400"
+                    onkeypress="if(event.key==='Enter') addStudentFromInput()">
+                <button onclick="addStudentFromInput()" class="btn-game bg-emerald-500 hover:bg-emerald-400 text-slate-900 font-bold px-5 py-2.5 rounded-xl">
+                    បន្ថែម
+                </button>
+            </div>
+
+            <!-- Current Student List -->
+            <div id="modalStudentList" class="max-h-60 overflow-y-auto space-y-2 pr-1">
+                <!-- Populated by JS -->
+            </div>
+
+            <div class="flex justify-between items-center pt-2 border-t border-white/10">
+                <button onclick="restoreDefaultStudents()" class="text-xs text-sky-300 hover:text-sky-200 underline">
+                    ប្រើឈ្មោះគំរូឡើងវិញ
+                </button>
+                <button onclick="toggleModal('rosterModal')" class="btn-game bg-indigo-500 hover:bg-indigo-400 text-white px-6 py-2 rounded-xl font-semibold text-sm">
+                    រួចរាល់
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Message Toast (No alert()) -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-emerald-500 text-slate-900 font-bold px-6 py-3 rounded-2xl shadow-2xl opacity-0 pointer-events-none transition-all duration-300 z-50">
+        សារជូនដំណឹង
+    </div>
+
+    <script>
+        // --- 1. Default Real Cambodian Student Names ---
+        const DEFAULT_STUDENTS = [
+            "សុខ វិបុល",
+            "ច័ន្ទ សុខា",
+            "កែវ ចន្ធា",
+            "រស់ ពិសិដ្ឋ",
+            "ហេង ស្រីណែត",
+            "លី ដារ៉ា",
+            "ស៊ុន រតនា",
+            "ម៉េង ស្រីពេជ្រ"
+        ];
+
+        // State
+        let students = [];
+        let currentStudentIndex = -1;
+        let soundEnabled = true;
+        let audioInitialized = false;
+        let currentQuestionIndex = 0;
+        let sessionCorrect = 0;
+        let sessionPoints = 0;
+        let quizActive = false;
+
+        // --- 2. Question Bank (15 QCM Questions: ការសិក្សារៀនសូត្រ) ---
+        const QUESTIONS = [
+            {
+                q: "តើ «គណិតវិទ្យា» ជួយអ្វីខ្លះដល់មេចុងភៅ ឬអ្នករចនាម៉ូដសម្លៀកបំពាក់?",
+                hint: "ជ្រើសរើសចម្លើយដែលត្រឹមត្រូវបំផុត៖",
+                options: [
+                    { text: "ជួយគណនាគ្រឿងផ្សំ ថ្លៃដើម និងវាស់វែងទំហំឲ្យបានត្រឹមត្រូវ", correct: true },
+                    { text: "មិនជួយអ្វីទាល់តែសោះ", correct: false },
+                    { text: "គ្រាន់តែសម្រាប់ប្រឡងបញ្ចប់ថ្នាក់", correct: false },
+                    { text: "សម្រាប់តែគ្រូគណិតវិទ្យាប៉ុណ្ណោះ", correct: false }
+                ],
+                explain: "ពិតណាស់! គ្រប់អាជីពទាំងអស់សុទ្ធតែត្រូវការការគណនា វាស់វែង និងការគ្រប់គ្រងចំណូលចំណាយ។"
+            },
+            {
+                q: "ហេតុអ្វីបានជាការរៀន «អក្សរសាស្ត្រខ្មែរ និងការសរសេរ» សំខាន់សូម្បីតែចំពោះអ្នកជំនាញបច្ចេកវិទ្យា (IT)?",
+                hint: "ជ្រើសរើសចម្លើយដែលត្រឹមត្រូវបំផុត៖",
+                options: [
+                    { text: "ដើម្បីទំនាក់ទំនង ពន្យល់គំនិត និងសរសេរឯកសារឲ្យអតិថិជនយល់", correct: true },
+                    { text: "មិនសំខាន់ទេ ព្រោះ IT ប្រើតែកូដ", correct: false },
+                    { text: "ដើម្បីតែចេះសរសេរសំបុត្រស្នេហា", correct: false },
+                    { text: "ព្រោះសាលាបង្ខំឲ្យរៀន", correct: false }
+                ],
+                explain: "ការទំនាក់ទំនងច្បាស់លាស់ គឺជាជំនាញដ៏សំខាន់បំផុតដើម្បីទទួលបានជោគជ័យក្នុងគ្រប់អាជីព!"
+            },
+            {
+                q: "តើអ្វីជាគោលបំណងសំខាន់បំផុតនៃ «ការសិក្សារៀនសូត្រ»?",
+                hint: "គិតពីអត្ថប្រយោជន៍រយៈពេលវែងសម្រាប់ជីវិត។",
+                options: [
+                    { text: "ដើម្បីទទួលបានចំណេះដឹង ជំនាញ និងអភិវឌ្ឍខ្លួនឲ្យក្លាយជាមនុស្សមានសមត្ថភាព", correct: true },
+                    { text: "ដើម្បីតែប្រកួតប្រជែងពិន្ទុជាមួយមិត្តភក្តិ", correct: false },
+                    { text: "ដើម្បីកុំឲ្យឪពុកម្តាយស្តីបន្ទោស", correct: false },
+                    { text: "ដើម្បីសម្លាប់ពេលវេលាទំនេរ", correct: false }
+                ],
+                explain: "ការរៀនគឺដើម្បីកសាងសមត្ថភាពពិតប្រាកដសម្រាប់ដោះស្រាយបញ្ហាក្នុងជីវិត និងការងារ។"
+            },
+            {
+                q: "តើការដឹងពី «របៀបរៀន» (រៀនតាមការមើល ការស្តាប់ ឬការអនុវត្ត) មានប្រយោជន៍អ្វី?",
+                hint: "ជ្រើសរើសចម្លើយដែលត្រឹមត្រូវ៖",
+                options: [
+                    { text: "ជួយឲ្យរៀនឆាប់ចាំ ចំណេញពេលវេលា និងមិនងាយធុញទ្រាន់", correct: true },
+                    { text: "ធ្វើឲ្យគ្រូសរសើរ", correct: false },
+                    { text: "មិនចាំបាច់ទៅសាលាទៀត", correct: false },
+                    { text: "គ្មានប្រយោជន៍អ្វីទេ", correct: false }
+                ],
+                explain: "ការប្រើវិធីរៀនដែលត្រូវនឹងខ្លួនឯង ធ្វើឲ្យការសិក្សាកាន់តែមានប្រសិទ្ធភាព។"
+            },
+            {
+                q: "តើទម្លាប់ល្អមួយណាដែលជួយឲ្យសិស្សរៀនពូកែ និងមិនសូវតានតឹង?",
+                hint: "គិតពីការគ្រប់គ្រងពេលវេលា។",
+                options: [
+                    { text: "រៀបចំកាលវិភាគរៀនប្រចាំថ្ងៃ និងរំលឹកមេរៀនជាប្រចាំ", correct: true },
+                    { text: "ចាំជិតដល់ថ្ងៃប្រឡងទើបខំមើលមេរៀនពេញមួយយប់", correct: false },
+                    { text: "លេងទូរស័ព្ទបណ្តើរ រៀនបណ្តើរ", correct: false },
+                    { text: "ចម្លងកិច្ចការផ្ទះពីមិត្តភក្តិ", correct: false }
+                ],
+                explain: "ការរៀនបន្តិចម្តងៗជាប្រចាំ ជួយឲ្យខួរក្បាលចងចាំបានយូរ និងមិនសូវហត់។"
+            },
+            {
+                q: "នៅពេលអ្នកជួបមេរៀនពិបាក ឬមិនយល់ តើអ្នកគួរធ្វើដូចម្តេច?",
+                hint: "ជ្រើសរើសដំណោះស្រាយដែលល្អបំផុត។",
+                options: [
+                    { text: "សួរគ្រូ ពិភាក្សាជាមួយមិត្តភក្តិ ឬស្រាវជ្រាវបន្ថែម", correct: true },
+                    { text: "បោះបង់ចោល និងឈប់រៀនមុខវិជ្ជានោះ", correct: false },
+                    { text: "លាក់ទុកមិនប្រាប់អ្នកណា", correct: false },
+                    { text: "ចាំមើលពេលប្រឡងចាំលួចមើលគេ", correct: false }
+                ],
+                explain: "ការហ៊ានសួរ និងស្វែងរកជំនួយ គឺជាគន្លឹះនៃភាពជោគជ័យក្នុងការរៀន។"
+            },
+            {
+                q: "តើការរៀន «ភាសាបរទេស» (ឧ. ភាសាអង់គ្លេស) ជួយអ្វីខ្លះដល់ការសិក្សា និងអាជីព?",
+                hint: "គិតពីឱកាសនាពេលអនាគត។",
+                options: [
+                    { text: "បើកទូលាយការស្រាវជ្រាវចំណេះដឹងថ្មីៗ និងមានឱកាសការងារកាន់តែច្រើន", correct: true },
+                    { text: "គ្រាន់តែសម្រាប់អួតមិត្តភក្តិ", correct: false },
+                    { text: "គ្មានប្រយោជន៍ទេបើយើងរស់នៅក្នុងស្រុក", correct: false },
+                    { text: "ធ្វើឲ្យភ្លេចភាសាខ្មែរ", correct: false }
+                ],
+                explain: "ភាសាបរទេសគឺជាស្ពានតភ្ជាប់ទៅកាន់ចំណេះដឹងសកល និងឱកាសការងារល្អៗ។"
+            },
+            {
+                q: "តើអ្វីជា «ផ្នត់គំនិតរីកចម្រើន» (Growth Mindset) ក្នុងការសិក្សា?",
+                hint: "ជ្រើសរើសចម្លើយដែលបង្ហាញពីការជឿជាក់លើការខិតខំ។",
+                options: [
+                    { text: "ជឿថាសមត្ថភាពអាចអភិវឌ្ឍបានតាមរយៈការខិតខំប្រឹងប្រែង និងការអនុវត្ត", correct: true },
+                    { text: "ជឿថាមនុស្សឆ្លាតគឺឆ្លាតពីកំណើត មិនបាច់រៀនក៏ពូកែ", correct: false },
+                    { text: "បើធ្វើខុសម្តង គឺមានន័យថាខ្លួនឯងអន់", correct: false },
+                    { text: "គេចវេសពីការងារពិបាក", correct: false }
+                ],
+                explain: "ការខិតខំប្រឹងប្រែង និងរៀនពីកំហុស ធ្វើឲ្យខួរក្បាលយើងកាន់តែរឹងមាំ។"
+            },
+            {
+                q: "តើការរៀន «វិទ្យាសាស្ត្រ» (រូប គីមី ជីវៈ) មានទំនាក់ទំនងយ៉ាងណាជាមួយជីវិតប្រចាំថ្ងៃ?",
+                hint: "ជ្រើសរើសចម្លើយដែលត្រឹមត្រូវបំផុត។",
+                options: [
+                    { text: "ជួយឲ្យយើងយល់ពីបាតុភូតធម្មជាតិ សុខភាព និងការប្រើប្រាស់បច្ចេកវិទ្យា", correct: true },
+                    { text: "មានតែក្នុងសៀវភៅទេ គ្មានក្នុងជីវិតពិតទេ", correct: false },
+                    { text: "សម្រាប់តែអ្នកចង់ធ្វើគ្រូពេទ្យប៉ុណ្ណោះ", correct: false },
+                    { text: "មិនទាក់ទងអ្វីសោះ", correct: false }
+                ],
+                explain: "វិទ្យាសាស្ត្រនៅជុំវិញខ្លួនយើងគ្រប់ពេលវេលា តាំងពីអាហារ អគ្គិសនី រហូតដល់សុខភាព។"
+            },
+            {
+                q: "តើការរៀន «ប្រវត្តិវិទ្យា និងភូមិវិទ្យា» ជួយអភិវឌ្ឍអ្វីខ្លះ?",
+                hint: "គិតពីការយល់ដឹងអំពីសង្គម និងពិភពលោក។",
+                options: [
+                    { text: "រៀនពីបទពិសោធន៍អតីតកាល យល់ពីវប្បធម៌ និងពិភពលោកជុំវិញខ្លួន", correct: true },
+                    { text: "ដើម្បីតែចាំថ្ងៃខែឆ្នាំ", correct: false },
+                    { text: "មិនសំខាន់សម្រាប់យុគសម័យទំនើបទេ", correct: false },
+                    { text: "គ្រាន់តែសម្រាប់អានលេង", correct: false }
+                ],
+                explain: "ការយល់ពីអតីតកាល និងភូមិសាស្ត្រ ជួយឲ្យយើងមានទស្សនៈទូលំទូលាយ និងចេះវិភាគសង្គម។"
+            },
+            {
+                q: "តើអ្វីជាឧបសគ្គធំបំផុតដែលធ្វើឲ្យសិស្សបាត់បង់ការផ្តោតអារម្មណ៍ពេលរៀន?",
+                hint: "ជ្រើសរើសចម្លើយដែលត្រឹមត្រូវបំផុត។",
+                options: [
+                    { text: "ការប្រើប្រាស់ទូរស័ព្ទ និងបណ្តាញសង្គមហួសកម្រិតពេលកំពុងរៀន", correct: true },
+                    { text: "ការមានបរិយាកាសស្ងប់ស្ងាត់", correct: false },
+                    { text: "ការសរសេរកត់ត្រាមេរៀន", correct: false },
+                    { text: "ការគេងបានគ្រប់គ្រាន់", correct: false }
+                ],
+                explain: "ការដាក់ទូរស័ព្ទឲ្យឆ្ងាយពេលរៀន ជួយបង្កើនការផ្តោតអារម្មណ៍បានទ្វេដង។"
+            },
+            {
+                q: "ហេតុអ្វីបានជាការ «ធ្វើការងារជាក្រុម» នៅសាលាសំខាន់សម្រាប់អាជីពនាពេលអនាគត?",
+                hint: "គិតពីបរិយាកាសការងារពិតប្រាកដ។",
+                options: [
+                    { text: "ព្រោះកន្លែងការងារពិតត្រូវការការសហការ ការស្តាប់គ្នា និងការដោះស្រាយបញ្ហារួមគ្នា", correct: true },
+                    { text: "ដើម្បីងាយស្រួលទុកឲ្យមិត្តភក្តិធ្វើជំនួស", correct: false },
+                    { text: "ដើម្បីបានជជែកគ្នាលេង", correct: false },
+                    { text: "មិនសំខាន់ទេ ព្រោះធ្វើម្នាក់ឯងល្អជាង", correct: false }
+                ],
+                explain: "ជំនាញសហការគឺជាជំនាញទន់ដ៏សំខាន់ដែលគ្រប់ស្ថាប័នត្រូវការ។"
+            },
+            {
+                q: "តើការកំណត់ «គោលដៅការសិក្សា» ជួយអ្វីខ្លះដល់អ្នក?",
+                hint: "ប្រៀបដូចជាការបើកបរដែលមានផែនទី។",
+                options: [
+                    { text: "មានទិសដៅច្បាស់លាស់ និងមានកម្លាំងចិត្តខិតខំប្រឹងប្រែង", correct: true },
+                    { text: "ធ្វើឲ្យមានអារម្មណ៍ធុញទ្រាន់", correct: false },
+                    { text: "គ្មានអ្វីផ្លាស់ប្តូរទេ", correct: false },
+                    { text: "ធ្វើឲ្យខាតពេលវេលា", correct: false }
+                ],
+                explain: "ពេលមានគោលដៅច្បាស់ អ្នកនឹងដឹងថាថ្ងៃនេះគួរធ្វើអ្វីដើម្បីទៅដល់ទីនោះ។"
+            },
+            {
+                q: "តើកត្តាអ្វីដែលជួយឲ្យខួរក្បាលរៀនចាំបានល្អបំផុត?",
+                hint: "គិតពីសុខភាពរាងកាយ និងខួរក្បាល។",
+                options: [
+                    { text: "ការគេងបានគ្រប់គ្រាន់ ហូបអាហារមានជីវជាតិ និងហាត់ប្រាណ", correct: true },
+                    { text: "ការដេកយប់ជ្រៅមិនសូវគេង", correct: false },
+                    { text: "ការផឹកភេសជ្ជៈកំប៉ុងច្រើនៗ", correct: false },
+                    { text: "ការអង្គុយមុខសៀវភៅរហូតមិនសម្រាក", correct: false }
+                ],
+                explain: "ខួរក្បាលដែលមានសុខភាពល្អ និងបានសម្រាកគ្រប់គ្រាន់ នឹងចងចាំមេរៀនបានយ៉ាងល្អ។"
+            },
+            {
+                q: "នៅពេលអ្នកទទួលបានពិន្ទុមិនសូវល្អលើមុខវិជ្ជាណាមួយ តើអ្នកគួរគិតយ៉ាងដូចម្តេច?",
+                hint: "ជ្រើសរើសផ្នត់គំនិតវិជ្ជមាន។",
+                options: [
+                    { text: "ចាត់ទុកជាបទពិសោធន៍ ដើម្បីរកមើលចំណុចខ្វះខាត និងកែលម្អឲ្យល្អប្រសើរ", correct: true },
+                    { text: "អស់សង្ឃឹម និងគិតថាខ្លួនឯងគ្មានសមត្ថភាព", correct: false },
+                    { text: "បន្ទោសគ្រូ និងវិញ្ញាសាប្រឡង", correct: false },
+                    { text: "ឈប់រៀនមុខវិជ្ជានោះ", correct: false }
+                ],
+                explain: "ពិន្ទុទាបមិនមែនជាទីបញ្ចប់ទេ វាជាសញ្ញាប្រាប់យើងពីកន្លែងដែលត្រូវអភិវឌ្ឍបន្ថែម!"
+            }
+        ];
+
+        // --- 3. Sound Effects Helper (Tone.js) ---
+        function initAudio() {
+            if (!audioInitialized && typeof Tone !== 'undefined') {
+                Tone.start();
+                audioInitialized = true;
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled || typeof Tone === 'undefined') return;
+            initAudio();
+            const synth = new Tone.Synth().toDestination();
+            if (type === 'tick') {
+                synth.triggerAttackRelease("C5", "32n");
+            } else if (type === 'pick') {
+                synth.triggerAttackRelease("E5", "8n");
+                setTimeout(() => synth.triggerAttackRelease("G5", "8n"), 100);
+                setTimeout(() => synth.triggerAttackRelease("C6", "4n"), 200);
+            } else if (type === 'win') {
+                const poly = new Tone.PolySynth(Tone.Synth).toDestination();
+                poly.triggerAttackRelease(["C5", "E5", "G5", "C6"], "4n");
+            } else if (type === 'wrong') {
+                synth.triggerAttackRelease("A3", "8n");
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundBtn').textContent = soundEnabled ? '🔊' : '🔇';
+            showToast(soundEnabled ? "បានបើកសំឡេង" : "បានបិទសំឡេង");
+        }
+
+        // --- 4. Storage & Student Management ---
+        function loadStudents() {
+            try {
+                const saved = localStorage.getItem('careerGameStudents_v2');
+                if (saved) {
+                    students = JSON.parse(saved);
+                } else {
+                    students = []; // ចាប់ផ្តើមពីទទេ ដើម្បីឲ្យសិស្សបញ្ចូលឈ្មោះខ្លួនឯង
+                }
+            } catch (e) {
+                students = [];
+            }
+            renderAll();
+        }
+
+        function saveStudents() {
+            localStorage.setItem('careerGameStudents_v2', JSON.stringify(students));
+        }
+
+        function addQuickStudent() {
+            const input = document.getElementById('quickStudentInput');
+            const classInput = document.getElementById('quickClassInput');
+            const name = input.value.trim();
+            const studentClass = classInput ? classInput.value.trim() : '';
+            if (!name) return;
+
+            if (students.some(s => s.name === name)) {
+                showToast("ឈ្មោះនេះមានក្នុងបញ្ជីរួចហើយ!", "bg-amber-400");
+                return;
+            }
+            students.push({ name, className: studentClass || 'មិនបានបញ្ជាក់', score: 0 });
+            currentStudentIndex = students.length - 1;
+            input.value = '';
+            if (classInput) classInput.value = '';
+            saveStudents();
+            renderAll();
+            playSound('tick');
+            showToast(`ស្វាគមន៍ ${name}! បានបញ្ចូលឈ្មោះរួចរាល់។`);
+        }
+
+        function restoreDefaultStudents(notify = true) {
+            students = DEFAULT_STUDENTS.map(name => ({ name, className: 'ថ្នាក់ 9A', score: 0 }));
+            saveStudents();
+            renderAll();
+            if (notify) showToast("បានប្រើឈ្មោះសិស្សគំរូឡើងវិញ!");
+        }
+
+        function addStudentFromInput() {
+            const input = document.getElementById('newStudentInput');
+            const raw = input.value.trim();
+            if (!raw) return;
+
+            // Support comma or newline separated names
+            const names = raw.split(/[\n,،]+/).map(n => n.trim()).filter(n => n.length > 0);
+            let added = 0;
+            names.forEach(name => {
+                if (!students.some(s => s.name === name)) {
+                    students.push({ name, score: 0 });
+                    added++;
+                }
+            });
+
+            if (added > 0) {
+                input.value = '';
+                saveStudents();
+                renderAll();
+                showToast(`បានបន្ថែមសិស្ស ${added} នាក់!`);
+            } else {
+                showToast("ឈ្មោះនេះមានរួចហើយ!", "bg-amber-400");
+            }
+        }
+
+        function removeStudent(index) {
+            students.splice(index, 1);
+            if (currentStudentIndex === index) {
+                currentStudentIndex = students.length > 0 ? 0 : -1;
+            } else if (currentStudentIndex > index) {
+                currentStudentIndex--;
+            }
+            saveStudents();
+            renderAll();
+        }
+
+        function resetScores() {
+            students.forEach(s => s.score = 0);
+            saveStudents();
+            renderAll();
+            showToast("បានសម្អាតពិន្ទុទាំងអស់!");
+        }
+
+        // --- 5. Rendering UI ---
+        function renderAll() {
+            document.getElementById('studentCountBadge').textContent = students.length;
+
+            // Render Student List (Name and Class only)
+            const leaderboardEl = document.getElementById('leaderboardList');
+            if (students.length === 0) {
+                leaderboardEl.innerHTML = `<div class="text-center text-indigo-300 text-sm py-4">មិនទាន់មានឈ្មោះសិស្សទេ</div>`;
+            } else {
+                leaderboardEl.innerHTML = students.map((s, idx) => {
+                    const isCurrent = idx === currentStudentIndex;
+                    const classLabel = s.className ? `ថ្នាក់ ${s.className}` : 'មិនទាន់ដាក់ថ្នាក់';
+                    return `
+                        <div class="flex items-center justify-between p-2.5 rounded-xl transition-all ${isCurrent ? 'bg-amber-400/25 border border-amber-400/60' : 'bg-white/5 border border-white/5'}">
+                            <div class="flex items-center gap-2 truncate">
+                                <span class="w-6 text-center font-bold text-amber-300 text-sm">${idx + 1}.</span>
+                                <span class="font-medium text-white truncate text-sm">${s.name}</span>
+                            </div>
+                            <span class="font-bold text-sky-300 bg-sky-500/20 px-2.5 py-0.5 rounded-lg text-xs shrink-0">
+                                ${classLabel}
+                            </span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Render Modal Student List
+            const modalListEl = document.getElementById('modalStudentList');
+            if (modalListEl) {
+                if (students.length === 0) {
+                    modalListEl.innerHTML = `<div class="text-center text-indigo-300 text-sm py-4">មិនទាន់មានឈ្មោះសិស្សទេ</div>`;
+                } else {
+                    modalListEl.innerHTML = students.map((s, idx) => `
+                        <div class="flex items-center justify-between bg-slate-800/80 px-4 py-2 rounded-xl border border-white/10">
+                            <span class="text-white text-sm font-medium">${idx + 1}. ${s.name}</span>
+                            <button onclick="removeStudent(${idx})" class="text-rose-400 hover:text-rose-300 text-sm font-bold px-2 py-1" title="លុបឈ្មោះ">✕</button>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            updateStudentTags();
+        }
+
+        // --- 6. Random Student Picker ---
+        let isSpinning = false;
+        function spinStudent() {
+            if (isSpinning) return;
+            if (students.length === 0) {
+                toggleModal('rosterModal');
+                showToast("សូមបញ្ចូលឈ្មោះសិស្សជាមុនសិន!", "bg-amber-400");
+                return;
+            }
+
+            isSpinning = true;
+            const displayBox = document.getElementById('pickedStudentDisplay');
+            const nameEl = document.getElementById('currentStudentName');
+            const spinBtn = document.getElementById('spinBtn');
+            spinBtn.disabled = true;
+            displayBox.classList.add('student-glow');
+
+            let ticks = 0;
+            const totalTicks = 18;
+            const interval = setInterval(() => {
+                const randIdx = Math.floor(Math.random() * students.length);
+                nameEl.textContent = students[randIdx].name;
+                playSound('tick');
+                ticks++;
+
+                if (ticks >= totalTicks) {
+                    clearInterval(interval);
+                    currentStudentIndex = Math.floor(Math.random() * students.length);
+                    nameEl.textContent = students[currentStudentIndex].name;
+                    displayBox.classList.remove('student-glow');
+                    spinBtn.disabled = false;
+                    isSpinning = false;
+                    playSound('pick');
+                    fireConfetti();
+                    renderAll();
+                    showToast(`🎯 បានជ្រើសរើស៖ ${students[currentStudentIndex].name}!`);
+                }
+            }, 90);
+        }
+
+        function updateStudentTags() {
+            const name = (currentStudentIndex >= 0 && students[currentStudentIndex]) ? students[currentStudentIndex].name : "មិនទាន់រើស";
+            const tagEl = document.getElementById('cardStudentTag');
+            const awardTargetEl = document.getElementById('awardTargetName');
+            if (tagEl) tagEl.textContent = `👤 សម្រាប់៖ ${name}`;
+            if (awardTargetEl) awardTargetEl.textContent = name;
+        }
+
+        // --- 7. Quiz Logic (15 Questions QCM) ---
+        function startQuiz() {
+            if (students.length === 0) {
+                toggleModal('rosterModal');
+                showToast("សូមបញ្ចូលឈ្មោះសិស្សជាមុនសិន!", "bg-amber-400");
+                return;
+            }
+            currentQuestionIndex = 0;
+            sessionCorrect = 0;
+            sessionPoints = 0;
+            quizActive = true;
+
+            document.getElementById('welcomeView').classList.add('hidden');
+            document.getElementById('resultsView').classList.add('hidden');
+            document.getElementById('cardView').classList.remove('hidden');
+            document.getElementById('startQuizBtn').innerHTML = '<span>🔄</span> ចាប់ផ្តើមឡើងវិញ';
+            
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            const item = QUESTIONS[currentQuestionIndex];
+            const total = QUESTIONS.length;
+
+            document.getElementById('progressText').textContent = `វឌ្ឍនភាព៖ ${currentQuestionIndex + 1} / ${total} សំណួរ`;
+            document.getElementById('cardCategoryBadge').textContent = `📖 សំណួរទី ${currentQuestionIndex + 1} / ${total}`;
+            document.getElementById('questionText').textContent = item.q;
+            document.getElementById('questionHint').textContent = `💡 គន្លឹះ៖ ${item.hint}`;
+
+            const cardView = document.getElementById('cardView');
+            cardView.classList.remove('pop-in');
+            void cardView.offsetWidth;
+            cardView.classList.add('pop-in');
+
+            const feedback = document.getElementById('feedbackBanner');
+            feedback.classList.add('hidden');
+            document.getElementById('nextBtn').classList.add('hidden');
+
+            const optContainer = document.getElementById('optionsContainer');
+            optContainer.classList.remove('hidden');
+            optContainer.innerHTML = item.options.map((opt, idx) => `
+                <button onclick="checkAnswer(this, ${opt.correct}, '${(item.explain || '').replace(/'/g, "\\'")}')" 
+                    class="btn-game text-left p-3.5 rounded-2xl bg-slate-800/80 hover:bg-indigo-600/60 border border-white/15 text-sm sm:text-base text-white transition-all">
+                    <span class="font-bold text-amber-300 mr-2">${['ក', 'ខ', 'គ', 'ឃ'][idx]}.</span> ${opt.text}
+                </button>
+            `).join('');
+
+            updateStudentTags();
+            playSound('tick');
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex >= QUESTIONS.length) {
+                showResults();
+            } else {
+                renderQuestion();
+            }
+        }
+
+        function checkAnswer(btn, isCorrect, explanation) {
+            const feedback = document.getElementById('feedbackBanner');
+            const buttons = document.querySelectorAll('#optionsContainer button');
+            buttons.forEach(b => b.disabled = true);
+
+            feedback.classList.remove('hidden');
+            if (isCorrect) {
+                btn.classList.remove('bg-slate-800/80');
+                btn.classList.add('bg-emerald-500', 'text-slate-900', 'font-bold');
+                feedback.className = "p-4 rounded-2xl text-sm sm:text-base font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-400/40";
+                feedback.textContent = `✅ ត្រឹមត្រូវណាស់! (+10 ពិន្ទុ) ${explanation}`;
+                sessionCorrect++;
+                sessionPoints += 10;
+                playSound('win');
+                fireConfetti();
+                if (currentStudentIndex >= 0 && students[currentStudentIndex]) {
+                    students[currentStudentIndex].score += 10;
+                    saveStudents();
+                    renderAll();
+                }
+            } else {
+                btn.classList.remove('bg-slate-800/80');
+                btn.classList.add('bg-rose-500/70', 'text-white');
+                feedback.className = "p-4 rounded-2xl text-sm sm:text-base font-medium bg-rose-500/20 text-rose-200 border border-rose-400/40";
+                feedback.textContent = `😅 មិនទាន់ត្រូវទេ! ចម្លើយដែលល្អគឺ៖ ${explanation}`;
+                playSound('wrong');
+            }
+
+            const nextBtn = document.getElementById('nextBtn');
+            nextBtn.classList.remove('hidden');
+            nextBtn.textContent = (currentQuestionIndex === QUESTIONS.length - 1) ? 'មើលផ្ទាំងពិន្ទុសរុប 🏆' : 'សំណួរបន្ទាប់ ➔';
+        }
+
+        function showResults() {
+            quizActive = false;
+            document.getElementById('cardView').classList.add('hidden');
+            const resultsView = document.getElementById('resultsView');
+            resultsView.classList.remove('hidden');
+            resultsView.classList.add('flex', 'pop-in');
+
+            document.getElementById('progressText').textContent = `វឌ្ឍនភាព៖ បានបញ្ចប់ 15 / 15 សំណួរ 🎉`;
+            document.getElementById('resCorrectCount').textContent = `${sessionCorrect} / 15`;
+            document.getElementById('resTotalScore').textContent = `${sessionPoints} ពិន្ទុ`;
+
+            const finalEl = document.getElementById('finalLeaderboardList');
+            const sorted = [...students].sort((a, b) => b.score - a.score);
+            finalEl.innerHTML = sorted.map((s, rank) => {
+                const medal = rank === 0 && s.score > 0 ? '🥇' : rank === 1 && s.score > 0 ? '🥈' : rank === 2 && s.score > 0 ? '🥉' : `${rank + 1}.`;
+                return `
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/5">
+                        <div class="flex items-center gap-2 truncate">
+                            <span class="w-6 text-center font-bold text-amber-300 text-sm">${medal}</span>
+                            <span class="font-medium text-white truncate text-sm">${s.name}</span>
+                        </div>
+                        <span class="font-bold text-emerald-300 bg-emerald-500/20 px-2.5 py-0.5 rounded-lg text-xs shrink-0">
+                            ${s.score} ពិន្ទុ
+                        </span>
+                    </div>
+                `;
+            }).join('');
+
+            playSound('win');
+            fireConfetti();
+            setTimeout(fireConfetti, 400);
+        }
+
+        // --- 8. Award Points & Celebration ---
+        function awardPoints(pts) {
+            if (currentStudentIndex < 0 || !students[currentStudentIndex]) {
+                showToast("សូមចុច «បង្វិលរើសឈ្មោះសិស្ស» ជាមុនសិន!", "bg-amber-400");
+                return;
+            }
+            students[currentStudentIndex].score += pts;
+            saveStudents();
+            renderAll();
+            playSound('win');
+            fireConfetti();
+            showToast(`🎉 +${pts} ពិន្ទុ ជូន ${students[currentStudentIndex].name}!`);
+        }
+
+        function fireConfetti() {
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 70,
+                    spread: 70,
+                    origin: { y: 0.6 }
+                });
+            }
+        }
+
+        // --- 9. Modal & Toast Helpers ---
+        function toggleModal(id) {
+            const modal = document.getElementById(id);
+            if (modal.classList.contains('hidden')) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function showToast(msg, colorClass = "bg-emerald-500") {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 ${colorClass} text-slate-900 font-bold px-6 py-3 rounded-2xl shadow-2xl transition-all duration-300 z-50 opacity-100 translate-y-0`;
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+            }, 2400);
+        }
+
+        // Initialize on load
+        window.onload = function() {
+            loadStudents();
+        };
+    </script>
+</body>
+</html>
